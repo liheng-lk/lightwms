@@ -50,6 +50,9 @@ WORKDIR $APP_HOME
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     libvips42 \
+    tesseract-ocr \
+    tesseract-ocr-chi-sim \
+    tesseract-ocr-eng \
     tar \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
