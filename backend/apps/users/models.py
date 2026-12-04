@@ -95,6 +95,25 @@ class User(AbstractUser):
         return self.role == UserRole.READ_ONLY_USER
 
 
+
+class UserSecurityQuestion(models.Model):
+    """User-defined recovery questions; answers are stored as password hashes."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='security_questions')
+    question = models.CharField(max_length=200)
+    answer_hash = models.CharField(max_length=128)
+    position = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'users_securityquestion'
+        ordering = ['position']
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'position'], name='uq_security_question_user_position'),
+        ]
+
+
 class InviteCodeStatus(models.TextChoices):
     ACTIVE = 'active', 'Active'
     EXHAUSTED = 'exhausted', 'Exhausted'
