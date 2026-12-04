@@ -153,11 +153,13 @@ function LoginForm() {
             )}
           </Button>
           
-          <div className="text-center text-sm text-muted-foreground">
-            还没有账号？{' '}
+          <div className="flex items-center justify-between text-sm">
+            <Link href="/forgot-password" className="text-primary hover:underline">忘记密码？</Link>
+            <span className="text-muted-foreground">还没有账号？{' '}
             <Link href="/register" className="text-primary hover:underline">
               立即注册
             </Link>
+          </span>
           </div>
         </form>
       </CardContent>
