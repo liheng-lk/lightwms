@@ -119,7 +119,7 @@ export function InvoiceBatchForm({ open, onOpenChange, onSuccess }: Props) {
             </div>
             <div className="space-y-2">
               <Label>关联已有物品（可选）</Label>
-              <select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+              <select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={itemId} onChange={(e) => { const value = e.target.value; setItemId(value); const selected = (itemsData?.results || []).find((item) => String(item.id) === value); if (selected) setName(selected.name); }}>
                 <option value="">不关联已有物品</option>
                 {(itemsData?.results || []).map((item) => <option key={item.id} value={String(item.id)}>{item.name} · {item.quantity} {item.unit}</option>)}
               </select>
