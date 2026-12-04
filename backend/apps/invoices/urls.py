@@ -19,10 +19,17 @@ from .permission_views import (
     InvoiceCategoriesView,
     InvoiceMonthsView,
 )
-from .private_views import PrivateInvoiceFileView
+from .private_views import PrivateInvoiceFileView, PrivateInvoiceAttachmentView
+from .batch_views import InvoiceBatchUploadView
+from .announcement_views import InvoiceAnnouncementListCreateView, InvoiceAnnouncementDetailView, PrivateAnnouncementImageView
 
 urlpatterns = [
     path('invoices/', InvoiceListCreateView.as_view(), name='invoice-list-create'),
+    path('invoices/batch-upload/', InvoiceBatchUploadView.as_view(), name='invoice-batch-upload'),
+    path('invoice-announcements/', InvoiceAnnouncementListCreateView.as_view(), name='invoice-announcement-list-create'),
+    path('invoice-announcements/<int:pk>/', InvoiceAnnouncementDetailView.as_view(), name='invoice-announcement-detail'),
+    path('private-media/invoice-attachments/<str:filename>', PrivateInvoiceAttachmentView.as_view(), name='private-invoice-attachment'),
+    path('private-media/announcements/<str:filename>', PrivateAnnouncementImageView.as_view(), name='private-announcement-image'),
     path('invoices/<int:pk>/', InvoiceDetailView.as_view(), name='invoice-detail'),
     path('invoices/<int:pk>/status/', InvoiceStatusUpdateView.as_view(), name='invoice-status-update'),
     path('invoices/batch/status/', InvoiceBatchStatusUpdateView.as_view(), name='invoice-batch-status'),
