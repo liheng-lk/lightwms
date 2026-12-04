@@ -154,7 +154,8 @@ export default function InvoicesPage() {
   // Reimbursement approval and bulk destructive actions are system-level
   // administration. Item Managers can still list/create/edit/delete individual
   // inventory invoices globally, but cannot approve reimbursement state.
-  const canBatchOperate = isSuperAdmin;\n  const canExport = isSuperAdmin || isItemManager;
+  const canBatchOperate = isSuperAdmin;
+  const canExport = isSuperAdmin || isItemManager;\n  const canExport = isSuperAdmin || isItemManager;
 
   return (
     <div className="space-y-4">
@@ -173,7 +174,7 @@ export default function InvoicesPage() {
           />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {isSuperAdmin && (
+          {canExport && (
             <>
               <Button
                 variant="outline"
@@ -244,9 +245,9 @@ export default function InvoicesPage() {
         isLoading={isLoading}
         onEdit={setEditingInvoice}
         onStatusChange={isSuperAdmin ? setStatusInvoice : undefined}
-        selectable={canBatchOperate}
+        selectable={canExport}
         selectedIds={selectedIds}
-        onSelectionChange={canBatchOperate ? setSelectedIds : undefined}
+        onSelectionChange={canExport ? setSelectedIds : undefined}
       />
 
       {data && data.count > 0 && (
