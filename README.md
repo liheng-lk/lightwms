@@ -5,7 +5,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-22+-green.svg)](https://nodejs.org/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
 
-LightWMS 1.4.0 面向实验室物品台账、采购发票归档与报销资料整理，支持物品登记、同一物品多张发票、逐票证明附件、OCR 金额辅助识别、费用类别管理和报销注意事项公告。不设置逐笔报销审批流程。
+LightWMS 1.4.1 面向实验室物品台账、采购发票归档与报销资料整理，支持物品登记、同一物品多张发票、逐票证明附件、OCR 金额辅助识别、费用类别管理和报销注意事项公告。不设置逐笔报销审批流程。
 
 ## DockerHub 快速部署
 
@@ -27,7 +27,7 @@ cp docker/.env.example .env
 # 必须修改 SECRET_KEY 和 POSTGRES_PASSWORD
 
 # 3. 推荐固定正式版本
-# .env 中设置：LIGHTWMS_VERSION=1.4.0
+# .env 中设置：LIGHTWMS_VERSION=1.4.1
 
 # 4. 启动
 docker compose -f docker/compose/docker-compose.dockerhub.yml pull
@@ -73,10 +73,10 @@ SECURE_COOKIES=true
 
 | 服务 | 正式版本 | 最新版本 |
 |---|---|---|
-| Backend | `liheng6668/lightwms-backend:1.4.0` | `liheng6668/lightwms-backend:latest` |
-| Frontend | `liheng6668/lightwms-frontend:1.4.0` | `liheng6668/lightwms-frontend:latest` |
+| Backend | `liheng6668/lightwms-backend:1.4.1` | `liheng6668/lightwms-backend:latest` |
+| Frontend | `liheng6668/lightwms-frontend:1.4.1` | `liheng6668/lightwms-frontend:latest` |
 
-生产环境建议固定 `LIGHTWMS_VERSION=1.4.0`。升级前备份 PostgreSQL、`media_data` 卷和 `.env`，升级时保留原有 Compose 项目名与数据卷。
+生产环境建议固定 `LIGHTWMS_VERSION=1.4.1`。升级前备份 PostgreSQL、`media_data` 卷和 `.env`，升级时保留原有 Compose 项目名与数据卷。
 
 ## 功能
 
@@ -122,3 +122,7 @@ SECURE_COOKIES=true
 ## License
 
 MIT License
+
+
+## 1.4.1 修复
+- 报销清单 Excel 导出现在遵循发票列表勾选状态：有选中项时只导出选中发票；无选中项时按当前筛选条件导出全部。
