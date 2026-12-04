@@ -3,7 +3,20 @@ Serializers for invoice management.
 """
 from rest_framework import serializers
 
-from .models import Invoice, InvoiceStatus
+from .models import Invoice, InvoiceStatus, InvoiceAttachment
+
+
+
+class InvoiceAttachmentSerializer(serializers.ModelSerializer):
+    download_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = InvoiceAttachment
+        fields = ['id', 'file', 'original_filename', 'attachment_type', 'sequence', 'created_at', 'download_url']
+        read_only_fields = fields
+
+    def get_download_url(self, obj):
+        return f'/api/v1/private-media/invoice-attachments/{obj.file.split("/")[-1]}'
 
 
 class InvoiceSerializer(serializers.ModelSerializer):
@@ -13,6 +26,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
     item_sku = serializers.CharField(source='item.sku', read_only=True, allow_null=True)
     created_by_username = serializers.CharField(source='created_by.username', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
+    attachments = InvoiceAttachmentSerializer(many=True, read_only=True)
     
     class Meta:
         model = Invoice
@@ -35,6 +49,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
             'created_by_username',
             'created_at',
             'updated_at',
+            'attachments',
         ]
         read_only_fields = fields
 
