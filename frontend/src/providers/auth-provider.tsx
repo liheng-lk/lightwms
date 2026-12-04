@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // 强制修改密码使用独立页面，所有角色均可访问；不要复用仅超级管理员可访问的系统设置页。
   useEffect(() => {
-    const currentPath = pathname.replace(/\\/$/, '');
+    const currentPath = pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
     if (mustChangePassword && currentPath !== '/change-password') {
       router.replace('/change-password/');
       return;
