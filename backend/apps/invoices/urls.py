@@ -22,10 +22,12 @@ from .permission_views import (
 from .private_views import PrivateInvoiceFileView, PrivateInvoiceAttachmentView
 from .batch_views import InvoiceBatchUploadView
 from .announcement_views import InvoiceAnnouncementListCreateView, InvoiceAnnouncementDetailView, PrivateAnnouncementImageView
+from .ocr_views import InvoiceOCRView
 
 urlpatterns = [
     path('invoices/', InvoiceListCreateView.as_view(), name='invoice-list-create'),
     path('invoices/batch-upload/', InvoiceBatchUploadView.as_view(), name='invoice-batch-upload'),
+    path('invoices/ocr/', InvoiceOCRView.as_view(), name='invoice-ocr'),
     path('invoice-announcements/', InvoiceAnnouncementListCreateView.as_view(), name='invoice-announcement-list-create'),
     path('invoice-announcements/<int:pk>/', InvoiceAnnouncementDetailView.as_view(), name='invoice-announcement-detail'),
     path('private-media/invoice-attachments/<str:filename>', PrivateInvoiceAttachmentView.as_view(), name='private-invoice-attachment'),
