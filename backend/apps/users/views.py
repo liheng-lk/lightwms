@@ -1,6 +1,14 @@
 """
 Views for user authentication and management.
 """
+import hashlib
+import re
+
+from django.contrib.auth.hashers import check_password, make_password
+from django.core.cache import cache
+from django.db import transaction
+from django.utils import timezone
+
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -10,7 +18,7 @@ from drf_spectacular.utils import extend_schema, OpenApiResponse, OpenApiParamet
 
 from core.permissions import IsSuperAdmin
 from core.pagination import StandardPagination
-from .models import InviteCode, User, UserRole
+from .models import InviteCode, User, UserRole, UserSecurityQuestion
 from .serializers import (
     LoginSerializer,
     TokenResponseSerializer,
@@ -34,6 +42,9 @@ from .serializers import (
     ChangePasswordSerializer,
     AdminSetPasswordSerializer,
     UserUpdateRoleSerializer,
+    SecurityQuestionsUpdateSerializer,
+    RecoveryQuestionsLookupSerializer,
+    SecurityQuestionPasswordResetSerializer,
 )
 from .services import AuthService, InviteCodeService, RegistrationService, UserManagementService
 
@@ -178,6 +189,145 @@ class UserMeView(APIView):
     def get(self, request):
         serializer = UserMeSerializer(request.user)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+def _normalize_security_answer(value: str) -> str:
+    """Normalize answers consistently without ever storing plaintext."""
+    return re.sub(r'\\s+', ' ', value.strip()).casefold()
+
+
+class MySecurityQuestionsView(APIView):
+    """Manage the authenticated user's recovery questions."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        questions = UserSecurityQuestion.objects.filter(user=request.user).order_by('position')
+        return Response({
+            'configured': questions.count() == 3,
+            'questions': [
+                {'id': item.id, 'question': item.question, 'position': item.position}
+                for item in questions
+            ],
+        }, status=status.HTTP_200_OK)
+
+    def put(self, request):
+        serializer = SecurityQuestionsUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not check_password(serializer.validated_data['current_password'], request.user.password):
+            return Response({'code': 'INVALID_CURRENT_PASSWORD', 'message': '当前密码不正确'}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=request.user.pk)
+            if not check_password(serializer.validated_data['current_password'], user.password):
+                return Response({'code': 'INVALID_CURRENT_PASSWORD', 'message': '当前密码不正确'}, status=status.HTTP_400_BAD_REQUEST)
+            UserSecurityQuestion.objects.filter(user=user).delete()
+            UserSecurityQuestion.objects.bulk_create([
+                UserSecurityQuestion(
+                    user=user,
+                    question=item['question'].strip(),
+                    answer_hash=make_password(_normalize_security_answer(item['answer'])),
+                    position=index,
+                )
+                for index, item in enumerate(serializer.validated_data['questions'], start=1)
+            ])
+
+        return Response({'configured': True, 'message': '密保问题设置成功'}, status=status.HTTP_200_OK)
+
+
+class RecoveryQuestionsView(APIView):
+    """Return public question labels for the supplied username."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        serializer = RecoveryQuestionsLookupSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.filter(
+            username=serializer.validated_data['username'], is_active=True
+        ).first()
+        questions = UserSecurityQuestion.objects.filter(user=user).order_by('position') if user else []
+        return Response({
+            'configured': len(questions) == 3 if isinstance(questions, list) else questions.count() == 3,
+            'questions': [
+                {'id': item.id, 'question': item.question}
+                for item in questions
+            ],
+        }, status=status.HTTP_200_OK)
+
+
+class SecurityQuestionPasswordResetView(APIView):
+    """Reset password after all configured security answers are verified."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    FAILURE_LIMIT = 5
+    FAILURE_WINDOW_SECONDS = 900
+
+    def post(self, request):
+        serializer = SecurityQuestionPasswordResetSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        username = serializer.validated_data['username']
+        ip = getattr(request, 'client_ip', request.META.get('REMOTE_ADDR', ''))
+        key_material = f'{ip}:{username.casefold()}'
+        rate_key = 'password_recovery:' + hashlib.sha256(key_material.encode()).hexdigest()
+
+        if cache.get(rate_key, 0) >= self.FAILURE_LIMIT:
+            return Response(
+                {'code': 'RECOVERY_RATE_LIMITED', 'message': '验证次数过多，请15分钟后再试'},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        user = User.objects.filter(username=username, is_active=True).first()
+        supplied = {item['question_id']: item['answer'] for item in serializer.validated_data['answers']}
+        stored = list(UserSecurityQuestion.objects.filter(user=user).order_by('position')) if user else []
+        valid = bool(user and len(stored) == 3 and len(supplied) == 3)
+        if valid:
+            valid = all(
+                item.id in supplied and check_password(
+                    _normalize_security_answer(supplied[item.id]), item.answer_hash
+                )
+                for item in stored
+            )
+
+        if not valid:
+            try:
+                cache.add(rate_key, 1, self.FAILURE_WINDOW_SECONDS)
+                if cache.get(rate_key, 0) < self.FAILURE_LIMIT:
+                    cache.incr(rate_key)
+            except Exception:
+                pass
+            return Response(
+                {'code': 'RECOVERY_VERIFICATION_FAILED', 'message': '用户名或密保答案不正确，无法重置密码'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            locked_user = User.objects.select_for_update().get(pk=user.pk, is_active=True)
+            locked_questions = list(UserSecurityQuestion.objects.filter(user=locked_user).order_by('position'))
+            if len(locked_questions) != 3 or any(
+                item.id not in supplied or not check_password(
+                    _normalize_security_answer(supplied[item.id]), item.answer_hash
+                )
+                for item in locked_questions
+            ):
+                return Response(
+                    {'code': 'RECOVERY_VERIFICATION_FAILED', 'message': '用户名或密保答案不正确，无法重置密码'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            locked_user.set_password(serializer.validated_data['new_password'])
+            locked_user.must_change_password = False
+            locked_user.tokens_invalid_before = timezone.now().replace(microsecond=0)
+            locked_user.save(update_fields=[
+                'password', 'must_change_password', 'tokens_invalid_before', 'updated_at'
+            ])
+
+        cache.delete(rate_key)
+        return Response({
+            'message': '密码重置成功，请使用新密码登录',
+        }, status=status.HTTP_200_OK)
+
 
 
 # Invite Code Views
