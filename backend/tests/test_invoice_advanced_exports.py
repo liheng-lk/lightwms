@@ -124,7 +124,7 @@ class TestAdvancedInvoiceFiltersAndExports:
         sheet = workbook['报销清单']
         assert sheet['B2'].value == selected.name
         assert sheet['C2'].value == 12.5
-        assert sheet['B3'].value == '合计'
+        assert sheet['A3'].value == '合计'
         assert sheet['C3'].value == 12.5
         assert unselected.name not in [sheet.cell(row=row, column=2).value for row in range(2, sheet.max_row + 1)]
 
