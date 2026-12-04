@@ -65,10 +65,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const mustChangePassword = !!user?.must_change_password;
 
-  // 强制修改密码：如果用户需要修改密码且不在设置页面，重定向到设置页面
+  // 强制修改密码使用独立页面，所有角色均可访问；不要复用仅超级管理员可访问的系统设置页。
   useEffect(() => {
-    if (mustChangePassword && pathname !== '/settings') {
-      router.replace('/settings');
+    const currentPath = pathname.replace(/\\/$/, '');
+    if (mustChangePassword && currentPath !== '/change-password') {
+      router.replace('/change-password/');
+      return;
+    }
+    if (!mustChangePassword && currentPath === '/change-password') {
+      router.replace('/items/');
     }
   }, [mustChangePassword, pathname, router]);
 
