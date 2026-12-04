@@ -101,12 +101,6 @@ export function InvoiceStatusDialog({
                     已报销
                   </div>
                 </SelectItem>
-                <SelectItem value="rejected">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-red-500" />
-                    无法报销
-                  </div>
-                </SelectItem>
               </SelectContent>
             </Select>
           </div>
