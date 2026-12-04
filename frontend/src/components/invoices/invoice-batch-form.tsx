@@ -12,6 +12,7 @@ import { apiFetch } from '@/lib/api/client';
 
 const ACCEPT = '.pdf,.jpg,.jpeg,.png';
 const ALLOWED = new Set(['application/pdf', 'image/jpeg', 'image/png']);
+const FALLBACK_CATEGORIES = ['采购', '办公用品', '设备', '耗材', '服务', '维修', '交通费', '快递费', '比赛报名费', '会议费', '其他'];
 
 type SelectedInvoice = { file: File; amount: string; attachments: File[]; ocrState: 'recognizing' | 'recognized' | 'manual' };
 
@@ -24,6 +25,7 @@ interface Props {
 export function InvoiceBatchForm({ open, onOpenChange, onSuccess }: Props) {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('采购');
+  const [categories, setCategories] = useState<string[]>(FALLBACK_CATEGORIES);
   const [customType, setCustomType] = useState('');
   const [project, setProject] = useState('');
   const [itemId, setItemId] = useState('');
@@ -36,6 +38,9 @@ export function InvoiceBatchForm({ open, onOpenChange, onSuccess }: Props) {
   useEffect(() => {
     if (open) {
       setName(''); setCategory('采购'); setCustomType(''); setProject('');
+      apiFetch<Array<{id:number;name:string}>>('/invoice-categories/').then((rows) => {
+        if (rows.length) { setCategories(rows.map((row) => row.name)); setCategory((current) => rows.some((row) => row.name === current) ? current : rows[0].name); }
+      }).catch(() => setCategories(FALLBACK_CATEGORIES));
       setItemId(''); setEntries([]); setError('');
       if (invoiceInput.current) invoiceInput.current.value = '';
     }
@@ -114,7 +119,7 @@ export function InvoiceBatchForm({ open, onOpenChange, onSuccess }: Props) {
             <div className="space-y-2">
               <Label>费用类别 *</Label>
               <select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
-                {['采购', '办公用品', '设备', '耗材', '服务', '维修', '交通费', '快递费', '比赛报名费', '其他'].map((value) => <option key={value}>{value}</option>)}
+                {categories.map((value) => <option key={value}>{value}</option>)}
               </select>
             </div>
             <div className="space-y-2">
