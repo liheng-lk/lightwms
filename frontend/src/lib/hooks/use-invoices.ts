@@ -19,3 +19,33 @@ export function useBatchDeleteInvoices(){const qc=useQueryClient();return useMut
 export function useExportInvoices(){return useMutation<void,Error,Params>({mutationFn:(params)=>apiDownload(`/invoices/export/${queryString(params)}`,{},'invoices.zip')});}
 export function useExportInvoicesByIds(){return useMutation<void,Error,number[]>({mutationFn:(ids)=>apiDownload('/invoices/export/',{method:'POST',body:json({ids})},'invoices.zip')});}
 export function useExportReimbursementExcel(){return useMutation<void,Error,Params>({mutationFn:(params)=>apiDownload(`/invoices/export/reimbursement/${queryString(params)}`,{},'reimbursement.xlsx')});}
+
+export interface InvoiceBatchUploadInput {
+  name: string;
+  category: string;
+  custom_type?: string;
+  project?: string;
+  item_id?: number | null;
+  files: Array<{ file: File; amount: string; attachments: File[]; attachmentTypes: string[] }>;
+}
+export function useCreateInvoiceBatch() {
+  const qc = useQueryClient();
+  return useMutation<any, Error, InvoiceBatchUploadInput>({
+    mutationFn: async (data) => {
+      const form = new FormData();
+      form.append('name', data.name);
+      form.append('category', data.category);
+      form.append('custom_type', data.custom_type || '');
+      form.append('project', data.project || '');
+      if (data.item_id) form.append('item_id', String(data.item_id));
+      form.append('amounts', JSON.stringify(data.files.map((entry) => entry.amount)));
+      data.files.forEach((entry, index) => {
+        form.append('files', entry.file);
+        entry.attachments.forEach((attachment) => form.append(`attachments_${index}`, attachment));
+        form.append(`attachment_types_${index}`, JSON.stringify(entry.attachmentTypes));
+      });
+      return apiFetch('/invoices/batch-upload/', { method: 'POST', body: form });
+    },
+    onSuccess: inv(qc),
+  });
+}
