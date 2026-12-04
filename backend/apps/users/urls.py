@@ -22,6 +22,9 @@ from .views import (
     WechatCallbackView,
     RegisterView,
     SimpleRegisterView,
+    MySecurityQuestionsView,
+    RecoveryQuestionsView,
+    SecurityQuestionPasswordResetView,
 )
 
 app_name = 'users'
@@ -35,6 +38,8 @@ auth_urlpatterns = [
     path('wechat/callback/', WechatCallbackView.as_view(), name='wechat-callback'),
     path('register/', SimpleRegisterView.as_view(), name='register'),
     path('register/wechat/', RegisterView.as_view(), name='register-wechat'),
+    path('recovery/questions/', RecoveryQuestionsView.as_view(), name='recovery-questions'),
+    path('recovery/reset/', SecurityQuestionPasswordResetView.as_view(), name='recovery-reset'),
 ]
 
 # User endpoints
@@ -42,6 +47,7 @@ user_urlpatterns = [
     path('', UserListView.as_view(), name='user-list'),
     path('me/', UserMeView.as_view(), name='me'),
     path('me/change-password/', ChangePasswordView.as_view(), name='change-password'),
+    path('me/security-questions/', MySecurityQuestionsView.as_view(), name='my-security-questions'),
     path('create/', UserCreateView.as_view(), name='user-create'),
     path('<int:pk>/', UserDeleteView.as_view(), name='user-delete'),
     path('<int:pk>/disable/', UserDisableView.as_view(), name='user-disable'),
