@@ -220,6 +220,18 @@ export function InvoiceTable({
                             </a>
                           </DropdownMenuItem>
                         )}
+                        {invoice.attachments && invoice.attachments.length > 0 && (
+                          <>
+                            {invoice.attachments.map((attachment) => (
+                              <DropdownMenuItem key={attachment.id} asChild>
+                                <a href={attachment.download_url} target="_blank" rel="noopener noreferrer">
+                                  <FileText className="h-4 w-4 mr-2" />
+                                  查看附件{String(attachment.sequence).padStart(2, '0')} · {attachment.attachment_type || attachment.original_filename}
+                                </a>
+                              </DropdownMenuItem>
+                            ))}
+                          </>
+                        )}
                         {onEdit && (
                           <DropdownMenuItem onClick={() => onEdit(invoice)}>
                             <Pencil className="h-4 w-4 mr-2" />
