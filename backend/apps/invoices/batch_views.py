@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 
 from core.permissions import IsItemManagerOrSuperAdmin
 from core.exceptions import BusinessConflictError
-from .models import InvoiceAttachment
+from .models import Invoice, InvoiceAttachment
 from .serializers import InvoiceSerializer
 from .services import InvoiceService
 
@@ -133,6 +133,8 @@ class InvoiceBatchUploadView(APIView):
                             created_by=request.user,
                         )
         except (ValueError, BusinessConflictError) as exc:
+            for invoice in created:
+                InvoiceService._delete_file(invoice.file)
             for path in stored_attachment_paths:
                 try:
                     (Path(settings.MEDIA_ROOT) / path).unlink(missing_ok=True)
@@ -140,6 +142,8 @@ class InvoiceBatchUploadView(APIView):
                     pass
             return Response({'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception:
+            for invoice in created:
+                InvoiceService._delete_file(invoice.file)
             for path in stored_attachment_paths:
                 try:
                     (Path(settings.MEDIA_ROOT) / path).unlink(missing_ok=True)
