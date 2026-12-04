@@ -65,9 +65,9 @@ export function InvoiceStatusDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[400px]">
         <DialogHeader>
-          <DialogTitle>修改报销状态</DialogTitle>
+          <DialogTitle>登记实际报销进度</DialogTitle>
           <DialogDescription>
-            修改发票 "{invoice.name}" 的报销状态
+            这里只记录发票是否已经实际报销，不涉及报销审批。
           </DialogDescription>
         </DialogHeader>
 
@@ -99,12 +99,6 @@ export function InvoiceStatusDialog({
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-green-500" />
                     已报销
-                  </div>
-                </SelectItem>
-                <SelectItem value="rejected">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-red-500" />
-                    无法报销
                   </div>
                 </SelectItem>
               </SelectContent>

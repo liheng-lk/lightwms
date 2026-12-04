@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from core.permissions import IsItemManagerOrSuperAdmin
 
-from .models import Invoice
+from .models import Invoice, InvoiceAttachment
 from .hardened_views import _resolve_invoice_file
 
 
@@ -49,6 +49,36 @@ class PrivateInvoiceFileView(APIView):
             resolved.open('rb'),
             as_attachment=False,
             filename=invoice.original_filename or resolved.name,
+            content_type=content_type,
+        )
+        response['Cache-Control'] = 'private, no-store'
+        response['X-Content-Type-Options'] = 'nosniff'
+        response['X-Robots-Tag'] = 'noindex, nofollow'
+        return response
+
+
+class PrivateInvoiceAttachmentView(APIView):
+    """Serve an invoice's supporting document only through its owning invoice."""
+
+    permission_classes = [IsItemManagerOrSuperAdmin]
+
+    def get(self, request, filename: str):
+        if '/' in filename or '\\' in filename or filename in ('.', '..'):
+            raise Http404
+        try:
+            attachment = InvoiceAttachment.objects.select_related('invoice').get(
+                file__endswith=f'/{filename}'
+            )
+        except InvoiceAttachment.DoesNotExist as exc:
+            raise Http404 from exc
+        resolved = _resolve_invoice_file(attachment.file)
+        if not resolved.exists() or not resolved.is_file():
+            raise Http404
+        content_type = mimetypes.guess_type(attachment.original_filename)[0] or 'application/octet-stream'
+        response = FileResponse(
+            resolved.open('rb'),
+            as_attachment=False,
+            filename=attachment.original_filename,
             content_type=content_type,
         )
         response['Cache-Control'] = 'private, no-store'

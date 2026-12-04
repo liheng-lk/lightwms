@@ -9,6 +9,8 @@ import {
   Clock,
   Package,
   PackageMinus,
+  FileText,
+  CircleDollarSign,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,6 +18,7 @@ import { InventoryTrendChart } from '@/components/dashboard/inventory-trend-char
 import { BorrowStatsChart } from '@/components/dashboard/borrow-stats-chart';
 import { CategoryDistributionChart } from '@/components/dashboard/category-distribution-chart';
 import { useDashboardStats } from '@/lib/hooks/use-dashboard';
+import { apiFetch } from '@/lib/api/client';
 
 interface DashboardMetrics {
   items: number | null;
@@ -23,6 +26,20 @@ interface DashboardMetrics {
   overdueBorrows: number | null;
   outOfStock: number | null;
   todayTakes: number | null;
+}
+
+
+interface MonthlyInvoiceSummary {
+  month: string;
+  total_count: number;
+  total_amount: string;
+  pending_count: number;
+  pending_amount: string;
+  reimbursed_count: number;
+  reimbursed_amount: string;
+  rejected_count: number;
+  rejected_amount: string;
+  uploaders: Array<{ user_id: number; username: string; count: number; amount: string }>;
 }
 
 interface PaginatedResponse {
@@ -61,8 +78,19 @@ export default function DashboardPage() {
   const [metrics, setMetrics] = useState<DashboardMetrics>(initialMetrics);
   const [loading, setLoading] = useState(true);
   const [hasPartialError, setHasPartialError] = useState(false);
+  const [invoiceSummary, setInvoiceSummary] = useState<MonthlyInvoiceSummary | null>(null);
+  const [invoiceSummaryError, setInvoiceSummaryError] = useState(false);
 
   const today = useMemo(localDateString, []);
+
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<MonthlyInvoiceSummary>('/invoices/dashboard/monthly/')
+      .then((data) => { if (!cancelled) { setInvoiceSummary(data); setInvoiceSummaryError(false); } })
+      .catch(() => { if (!cancelled) { setInvoiceSummary(null); setInvoiceSummaryError(true); } });
+    return () => { cancelled = true; };
+  }, []);
 
   // Fetch dashboard chart data
   const { data: stats, isLoading: statsLoading } = useDashboardStats();
@@ -184,6 +212,61 @@ export default function DashboardPage() {
           );
         })}
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2"><FileText className="h-5 w-5" />本月发票与报销速览</CardTitle>
+            <CardDescription>{invoiceSummary?.month ?? '本月'} · 按发票登记月份统计</CardDescription>
+          </div>
+          <Button asChild variant="outline" size="sm"><Link href="/invoices">进入发票管理 <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
+        </CardHeader>
+        <CardContent>
+          {invoiceSummaryError ? (
+            <p className="text-sm text-muted-foreground">发票统计暂时无法读取，请确认当前账户具有发票查看权限。</p>
+          ) : !invoiceSummary ? (
+            <p className="text-sm text-muted-foreground">正在加载本月发票统计…</p>
+          ) : (
+            <div className="space-y-5">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-lg border p-3">
+                  <p className="text-sm text-muted-foreground">本月登记发票</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">{invoiceSummary.total_count} 张</p>
+                  <p className="text-sm text-muted-foreground">总额 ¥{Number(invoiceSummary.total_amount).toFixed(2)}</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className="text-sm text-muted-foreground">已报销</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">{invoiceSummary.reimbursed_count} 张</p>
+                  <p className="text-sm text-muted-foreground">金额 ¥{Number(invoiceSummary.reimbursed_amount).toFixed(2)}</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className="text-sm text-muted-foreground">未报销</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">{invoiceSummary.pending_count} 张</p>
+                  <p className="text-sm text-muted-foreground">待报销金额 ¥{Number(invoiceSummary.pending_amount).toFixed(2)}</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className="text-sm text-muted-foreground">无法报销</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">{invoiceSummary.rejected_count} 张</p>
+                  <p className="text-sm text-muted-foreground">金额 ¥{Number(invoiceSummary.rejected_amount).toFixed(2)}</p>
+                </div>
+              </div>
+              <div>
+                <div className="mb-2 flex items-center gap-2 text-sm font-medium"><CircleDollarSign className="h-4 w-4 text-muted-foreground" />本月上传人员明细</div>
+                {invoiceSummary.uploaders.length === 0 ? (
+                  <p className="rounded-md bg-muted/40 p-3 text-sm text-muted-foreground">本月还没有登记发票。</p>
+                ) : (
+                  <div className="overflow-x-auto rounded-lg border">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted/40 text-muted-foreground"><tr><th className="px-3 py-2 text-left font-medium">上传人</th><th className="px-3 py-2 text-right font-medium">发票数量</th><th className="px-3 py-2 text-right font-medium">登记总额</th></tr></thead>
+                      <tbody>{invoiceSummary.uploaders.map((u) => <tr key={u.user_id} className="border-t"><td className="px-3 py-2">{u.username}</td><td className="px-3 py-2 text-right tabular-nums">{u.count}</td><td className="px-3 py-2 text-right tabular-nums">¥{Number(u.amount).toFixed(2)}</td></tr>)}</tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Data Visualization Charts */}
       <div className="grid gap-4 lg:grid-cols-2">

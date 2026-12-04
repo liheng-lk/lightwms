@@ -1,6 +1,8 @@
 """
 Serializers for inventory management.
 """
+import uuid
+
 from rest_framework import serializers
 
 from .models import Warehouse, Location, Category
@@ -330,7 +332,7 @@ class ItemCreateSerializer(serializers.Serializer):
     """Serializer for creating items."""
     
     name = serializers.CharField(max_length=200)
-    sku = serializers.CharField(max_length=50)
+    sku = serializers.CharField(max_length=50, required=False, allow_blank=True, default='')
     barcode = serializers.CharField(max_length=100, required=False, allow_blank=True, allow_null=True)
     category = serializers.IntegerField(source='category_id', required=False, allow_null=True)
     unit = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
@@ -343,7 +345,7 @@ class ItemCreateSerializer(serializers.Serializer):
     def validate_sku(self, value):
         """Validate SKU format."""
         return value.strip().upper()
-    
+
     def validate_barcode(self, value):
         """Validate barcode format."""
         if value:
@@ -351,7 +353,9 @@ class ItemCreateSerializer(serializers.Serializer):
         return None
     
     def validate(self, data):
-        """Validate item data."""
+        """Validate item data and generate an internal SKU when omitted."""
+        if not data.get('sku'):
+            data['sku'] = f"ITM-{uuid.uuid4().hex[:16].upper()}"
         item_type = data.get('type', ItemType.REUSABLE)
         quantity = data.get('quantity')
         
