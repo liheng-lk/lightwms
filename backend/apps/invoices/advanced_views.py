@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.pagination import StandardPagination
-from core.permissions import IsSuperAdmin
+from core.permissions import IsItemManagerOrSuperAdmin, IsSuperAdmin
 from .global_scope_views import InvoiceListCreateView as BaseInvoiceListCreateView
 from .hardened_views import (
     InvoiceExportView as BaseInvoiceExportView,
@@ -93,6 +93,8 @@ class InvoiceListCreateView(BaseInvoiceListCreateView):
 class InvoiceExportView(BaseInvoiceExportView):
     """ZIP invoice-file export with uploader and custom date range support."""
 
+    permission_classes = [IsItemManagerOrSuperAdmin]
+
     def get(self, request):
         try:
             invoices = _filtered_invoices(request.query_params)
@@ -169,7 +171,7 @@ def _reimbursement_excel(invoices) -> bytes:
 class ReimbursementExcelExportView(APIView):
     """Export the current invoice filter as an Excel reimbursement list."""
 
-    permission_classes = [IsSuperAdmin]
+    permission_classes = [IsItemManagerOrSuperAdmin]
 
     def get(self, request):
         try:
