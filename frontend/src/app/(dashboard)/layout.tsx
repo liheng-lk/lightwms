@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Header } from '@/components/layout/header';
+import { DashboardAuthGate } from '@/components/layout/dashboard-auth-gate';
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
