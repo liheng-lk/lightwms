@@ -42,7 +42,7 @@ const PAGE_SIZES = [10, 20, 50];
 export default function InvoicesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { canCreate, isSuperAdmin } = usePermissions();
+  const { canCreate, isSuperAdmin, isItemManager } = usePermissions();
 
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | undefined>();
@@ -154,7 +154,7 @@ export default function InvoicesPage() {
   // Reimbursement approval and bulk destructive actions are system-level
   // administration. Item Managers can still list/create/edit/delete individual
   // inventory invoices globally, but cannot approve reimbursement state.
-  const canBatchOperate = isSuperAdmin;
+  const canBatchOperate = isSuperAdmin;\n  const canExport = isSuperAdmin || isItemManager;
 
   return (
     <div className="space-y-4">
