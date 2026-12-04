@@ -121,8 +121,9 @@ def _export_files_to_safe_zip(invoices) -> bytes:
     used_names: set[str] = set()
     sequence_by_item: dict[str, int] = {}
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
-        queryset = invoices.select_related('item', 'created_by').prefetch_related('attachments').order_by('item_id', 'created_at', 'id')
-        for invoice in queryset:
+        invoice_rows = list(invoices)
+        invoice_rows.sort(key=lambda invoice: (invoice.item_id or 0, invoice.created_at, invoice.id))
+        for invoice in invoice_rows:
             if not invoice.file:
                 continue
             file_path = _resolve_invoice_file(invoice.file)
