@@ -5,6 +5,7 @@ import { DashboardAuthGate } from '@/components/layout/dashboard-auth-gate';
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
+    <DashboardAuthGate>
     <div className="min-h-screen flex bg-background">
       <Sidebar />
       <div className="flex-1 flex flex-col bg-background">
@@ -14,5 +15,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         </main>
       </div>
     </div>
+    </DashboardAuthGate>
   );
 }
