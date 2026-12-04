@@ -67,7 +67,7 @@ class TestInvoiceZipExportSafety:
         entry = PurePosixPath(names[0])
         assert not entry.is_absolute()
         assert '..' not in entry.parts
-        assert names[0].count('/') == 1
+        assert names[0].count('/') == 0
 
     def test_exported_file_is_renamed_uploader_name_amount(self, admin):
         invoice = create_invoice(
@@ -85,7 +85,7 @@ class TestInvoiceZipExportSafety:
         assert response.status_code == status.HTTP_200_OK
         with zipfile.ZipFile(io.BytesIO(response.content), 'r') as archive:
             assert archive.namelist() == [
-                '采购/invoice_export_admin+办公用品发票+128.50.pdf'
+                '办公用品发票-发票01.pdf'
             ]
 
     def test_exported_filename_sanitizes_unsafe_invoice_name(self, admin):
@@ -108,7 +108,7 @@ class TestInvoiceZipExportSafety:
         assert len(names) == 1
         entry = PurePosixPath(names[0])
         assert '..' not in entry.parts
-        assert entry.name == 'invoice_export_admin+_差旅_发票+88.00.pdf'
+        assert entry.name == '_差旅_发票-发票01.pdf'
 
     def test_duplicate_export_names_get_numeric_suffix(self, admin):
         first = create_invoice(
@@ -139,8 +139,8 @@ class TestInvoiceZipExportSafety:
         assert response.status_code == status.HTTP_200_OK
         with zipfile.ZipFile(io.BytesIO(response.content), 'r') as archive:
             assert archive.namelist() == [
-                '采购/invoice_export_admin+同名发票+10.00.pdf',
-                '采购/invoice_export_admin+同名发票+10.00_2.pdf',
+                '同名发票-发票01.pdf',
+                '同名发票-发票02.pdf',
             ]
 
     def test_stored_file_path_cannot_escape_media_root(self, admin):
