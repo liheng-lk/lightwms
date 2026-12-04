@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { FileText, X, Upload, Trash2, Camera, ImagePlus } from 'lucide-react';
+import { X, Trash2, Camera, ImagePlus } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -45,12 +45,7 @@ import {
 import { TreeSelect } from './tree-select';
 import { useCategoryTree, useLocationTree } from '@/lib/hooks/use-trees';
 import { useCreateItem, useUpdateItem, useDeleteItem, useUploadImage } from '@/lib/hooks/use-items';
-import { useCreateInvoice } from '@/lib/hooks/use-invoices';
 import type { Item, ItemType } from '@/lib/types';
-
-// Accepted invoice file types - Requirements 23.2
-const ACCEPTED_INVOICE_TYPES = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
-const ACCEPTED_INVOICE_EXTENSIONS = '.pdf,.jpg,.jpeg,.png';
 
 // Form validation schema
 const itemFormSchema = z.object({
@@ -95,15 +90,7 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
   const [itemImage, setItemImage] = useState<File | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
-  const { mutate: createInvoice, isPending: isCreatingInvoice } = useCreateInvoice();
-  
-  // Invoice file state - Requirements 23.1, 23.2
-  const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
-  const [invoiceAmount, setInvoiceAmount] = useState<string>('');
-  const [invoiceCategory, setInvoiceCategory] = useState<string>('采购');
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  
-  const isPending = isCreating || isUpdating || isCreatingInvoice || isDeleting || isUploadingImage;
+  const isPending = isCreating || isUpdating || isDeleting || isUploadingImage;
 
   // Handle delete item
   const handleDelete = () => {
@@ -134,11 +121,7 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
   // Reset form when dialog opens/closes or item changes
   useEffect(() => {
     if (open) {
-      // Reset invoice state
       setItemImage(null);
-      setInvoiceFile(null);
-      setInvoiceAmount('');
-      setInvoiceCategory('采购');
       
       if (item) {
         form.reset({
@@ -163,24 +146,6 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
       }
     }
   }, [open, item, form]);
-
-  // Handle invoice file selection - Requirements 23.1, 23.2
-  const handleInvoiceFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (!ACCEPTED_INVOICE_TYPES.includes(file.type)) {
-        return; // Invalid file type
-      }
-      setInvoiceFile(file);
-    }
-  };
-
-  const removeInvoiceFile = () => {
-    setInvoiceFile(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
 
   const onSubmit = (data: ItemFormData) => {
     if (isEditing && item) {
@@ -231,47 +196,10 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
       createItem(submitData, {
         onSuccess: (createdItem) => {
           const finishCreate = () => {
-          // If invoice file is provided, create invoice - Requirements 23.1
-          if (invoiceFile) {
-            // Validate invoice amount is provided
-            if (!invoiceAmount || parseFloat(invoiceAmount) <= 0) {
-              // Invoice file uploaded but no amount - skip invoice creation
-              // This is intentional - user may not want to create invoice
-              form.reset();
-              onOpenChange(false);
-              onSuccess?.();
-              return;
-            }
-            
-            createInvoice({
-              name: data.name, // Use item name as invoice name - Requirements 23.3
-              amount: parseFloat(invoiceAmount),
-              category: invoiceCategory,
-              item_id: createdItem.id,
-              file: invoiceFile,
-            }, {
-              onSuccess: () => {
-                form.reset();
-                setInvoiceFile(null);
-                setInvoiceAmount('');
-                onOpenChange(false);
-                onSuccess?.();
-              },
-              onError: () => {
-                // Item was created but invoice failed
-                // Still close the dialog and refresh
-                form.reset();
-                setInvoiceFile(null);
-                setInvoiceAmount('');
-                onOpenChange(false);
-                onSuccess?.();
-              },
-            });
-          } else {
             form.reset();
+            setItemImage(null);
             onOpenChange(false);
             onSuccess?.();
-          }
           };
           if (itemImage) {
             uploadImage({ itemId: createdItem.id, file: itemImage, is_primary: true }, { onSuccess: finishCreate, onError: finishCreate });
@@ -485,86 +413,9 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
               )}
             />
 
-            {/* 发票上传 - 仅新增时显示 - Requirements 23.1, 23.2 */}
-            {!isEditing && (
-              <div className="space-y-3 pt-2 border-t">
-                <FormLabel className="text-sm font-medium">发票信息（可选）</FormLabel>
-                <FormDescription className="text-xs">
-                  上传采购发票，支持 PDF、JPG、PNG 格式
-                </FormDescription>
-                
-                {/* 发票文件上传 */}
-                <div className="space-y-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={ACCEPTED_INVOICE_EXTENSIONS}
-                    onChange={handleInvoiceFileChange}
-                    className="hidden"
-                    id="invoice-file"
-                  />
-                  
-                  {invoiceFile ? (
-                    <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
-                      <FileText className="h-4 w-4 text-muted-foreground" />
-                      <span className="flex-1 text-sm truncate">{invoiceFile.name}</span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={removeInvoiceFile}
-                        className="h-6 w-6 p-0"
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-full"
-                    >
-                      <Upload className="h-4 w-4 mr-2" />
-                      选择发票文件
-                    </Button>
-                  )}
-                </div>
-
-                {/* 发票金额和类别 - 仅当有文件时显示 */}
-                {invoiceFile && (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <FormLabel className="text-xs">发票金额 *</FormLabel>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        value={invoiceAmount}
-                        onChange={(e) => setInvoiceAmount(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <FormLabel className="text-xs">发票类别</FormLabel>
-                      <Select value={invoiceCategory} onValueChange={setInvoiceCategory}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="采购">采购</SelectItem>
-                          <SelectItem value="办公用品">办公用品</SelectItem>
-                          <SelectItem value="设备">设备</SelectItem>
-                          <SelectItem value="耗材">耗材</SelectItem>
-                          <SelectItem value="其他">其他</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+            <FormDescription>
+              物品登记完成后，可在「发票登记」中关联一张或多张发票，并为每张发票上传对应证明附件。
+            </FormDescription>
 
             <DialogFooter className="flex-col sm:flex-row gap-2">
               {isEditing && (
