@@ -5,7 +5,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-22+-green.svg)](https://nodejs.org/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
 
-LightWMS 是一个轻量级仓库管理系统，支持物品、借还、领用补货、扫码、发票、审计、角色权限和系统设置。
+LightWMS 1.4.0 面向实验室物品台账、采购发票归档与报销资料整理，支持物品登记、同一物品多张发票、逐票证明附件、OCR 金额辅助识别、费用类别管理和报销注意事项公告。不设置逐笔报销审批流程。
 
 ## DockerHub 快速部署
 
@@ -27,7 +27,7 @@ cp docker/.env.example .env
 # 必须修改 SECRET_KEY 和 POSTGRES_PASSWORD
 
 # 3. 推荐固定正式版本
-# .env 中设置：LIGHTWMS_VERSION=1.3.0
+# .env 中设置：LIGHTWMS_VERSION=1.4.0
 
 # 4. 启动
 docker compose -f docker/compose/docker-compose.dockerhub.yml pull
@@ -73,17 +73,19 @@ SECURE_COOKIES=true
 
 | 服务 | 正式版本 | 最新版本 |
 |---|---|---|
-| Backend | `liheng6668/lightwms-backend:1.3.0` | `liheng6668/lightwms-backend:latest` |
-| Frontend | `liheng6668/lightwms-frontend:1.3.0` | `liheng6668/lightwms-frontend:latest` |
+| Backend | `liheng6668/lightwms-backend:1.4.0` | `liheng6668/lightwms-backend:latest` |
+| Frontend | `liheng6668/lightwms-frontend:1.4.0` | `liheng6668/lightwms-frontend:latest` |
 
-生产环境建议固定 `LIGHTWMS_VERSION=1.3.0`，确认升级后再切换版本。
+生产环境建议固定 `LIGHTWMS_VERSION=1.4.0`。升级前备份 PostgreSQL、`media_data` 卷和 `.env`，升级时保留原有 Compose 项目名与数据卷。
 
 ## 功能
 
-- 物品、分类、仓库、库位管理
-- 借用、归还、领用、补货
-- 条码扫码与批量导入导出
-- 发票管理与报销清单导出
+- 实验室物品台账、分类、仓库和库位管理
+- 物品图片上传及手机拍照，SKU 后台自动生成
+- 同一物品多张发票批量登记，每张发票可关联多份证明附件
+- PDF 原生文本提取及图片/扫描 PDF 本地 OCR 金额识别
+- 超级管理员维护发票类别、发布文字和图片报销注意事项公告
+- 发票报销进度统计、按人员月度统计及平铺目录 ZIP/Excel 导出
 - 用户、角色和邀请码
 - 审计日志和登录日志
 - 系统 Logo 与设置
