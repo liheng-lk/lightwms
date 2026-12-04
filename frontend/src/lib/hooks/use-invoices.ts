@@ -18,7 +18,8 @@ export function useBatchUpdateInvoiceStatus(){const qc=useQueryClient();return u
 export function useBatchDeleteInvoices(){const qc=useQueryClient();return useMutation<unknown,Error,number[]>({mutationFn:(ids)=>apiFetch('/invoices/batch/delete/',{method:'POST',body:json({ids})}),onSuccess:inv(qc)});}
 export function useExportInvoices(){return useMutation<void,Error,Params>({mutationFn:(params)=>apiDownload(`/invoices/export/${queryString(params)}`,{},'invoices.zip')});}
 export function useExportInvoicesByIds(){return useMutation<void,Error,number[]>({mutationFn:(ids)=>apiDownload('/invoices/export/',{method:'POST',body:json({ids})},'invoices.zip')});}
-export function useExportReimbursementExcel(){return useMutation<void,Error,Params>({mutationFn:(params)=>apiDownload(`/invoices/export/reimbursement/${queryString(params)}`,{},'reimbursement.xlsx')});}
+export type ReimbursementExportInput = { params: Params; ids?: number[] };
+export function useExportReimbursementExcel(){return useMutation<void,Error,ReimbursementExportInput>({mutationFn:({params,ids})=>ids?.length ? apiDownload('/invoices/export/reimbursement/',{method:'POST',body:json({ids})},'reimbursement_selected.xlsx') : apiDownload(`/invoices/export/reimbursement/${queryString(params)}`,{},'reimbursement.xlsx')});}
 
 export interface InvoiceBatchUploadInput {
   name: string;
