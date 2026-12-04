@@ -166,3 +166,22 @@ class InvoiceAnnouncement(models.Model):
     class Meta:
         db_table = 'invoices_invoiceannouncement'
         ordering = ['-is_pinned', '-created_at']
+
+
+class InvoiceCategory(models.Model):
+    """Administrator-managed expense/invoice category dictionary."""
+
+    name = models.CharField(max_length=100, unique=True)
+    description = models.CharField(max_length=500, blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='created_invoice_categories',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'invoices_invoicecategory'
+        ordering = ['sort_order', 'name']
