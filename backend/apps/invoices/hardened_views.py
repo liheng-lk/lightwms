@@ -16,7 +16,7 @@ from apps.users.models import UserRole
 from core.exceptions import BusinessConflictError
 from core.permissions import IsItemManagerOrSuperAdmin, IsSuperAdmin
 
-from .models import Invoice, InvoiceStatus
+from .models import Invoice, InvoiceStatus, InvoiceAttachment
 from .services import InvoiceService
 from .permission_views import (
     InvoiceListCreateView as BaseInvoiceListCreateView,
@@ -116,32 +116,54 @@ def _resolve_invoice_file(file_path: str) -> Path:
 
 
 def _export_files_to_safe_zip(invoices) -> bytes:
+    """Export invoices and their linked attachments flat in one directory."""
     output = io.BytesIO()
     used_names: set[str] = set()
+    sequence_by_item: dict[str, int] = {}
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
-        for invoice in invoices:
+        queryset = invoices.select_related('item', 'created_by').prefetch_related('attachments')
+        for invoice in queryset:
             if not invoice.file:
                 continue
             file_path = _resolve_invoice_file(invoice.file)
             if not file_path.exists() or not file_path.is_file():
                 continue
 
-            ext = os.path.splitext(invoice.file)[1].lower()
-            category = _safe_archive_component(invoice.category, fallback='未分类')
-            exported_filename = _invoice_archive_filename(invoice, ext)
-            archive_name = f'{category}/{exported_filename}'
-
-            # Exact duplicates are rare but possible. Preserve the requested
-            # naming format for the first file and only add a numeric suffix
-            # when required to avoid duplicate paths inside the ZIP archive.
+            grouping_key = f'item:{invoice.item_id}' if invoice.item_id else f'name:{invoice.name}'
+            sequence_by_item[grouping_key] = sequence_by_item.get(grouping_key, 0) + 1
+            invoice_sequence = sequence_by_item[grouping_key]
+            base_name = _safe_archive_component(
+                invoice.item.name if invoice.item else invoice.name,
+                fallback='物品',
+            )
+            ext = os.path.splitext(invoice.original_filename or invoice.file)[1].lower()
+            invoice_filename = f'{base_name}-发票{invoice_sequence:02d}{ext}'
+            archive_name = invoice_filename
             if archive_name in used_names:
-                stem, suffix = os.path.splitext(exported_filename)
+                stem, suffix = os.path.splitext(invoice_filename)
                 duplicate_index = 2
-                while f'{category}/{stem}_{duplicate_index}{suffix}' in used_names:
+                while f'{stem}_{duplicate_index}{suffix}' in used_names:
                     duplicate_index += 1
-                archive_name = f'{category}/{stem}_{duplicate_index}{suffix}'
+                archive_name = f'{stem}_{duplicate_index}{suffix}'
             used_names.add(archive_name)
             archive.write(file_path, archive_name)
+
+            for attachment in invoice.attachments.all().order_by('sequence', 'id'):
+                attachment_path = _resolve_invoice_file(attachment.file)
+                if not attachment_path.exists() or not attachment_path.is_file():
+                    continue
+                attachment_ext = os.path.splitext(attachment.original_filename or attachment.file)[1].lower()
+                attachment_label = attachment.attachment_type or Path(attachment.original_filename).stem or '证明材料'
+                attachment_label = _safe_archive_component(attachment_label, fallback='证明材料', max_length=40)
+                candidate = f'{base_name}-发票{invoice_sequence:02d}-附件{attachment.sequence:02d}-{attachment_label}{attachment_ext}'
+                if candidate in used_names:
+                    stem, suffix = os.path.splitext(candidate)
+                    duplicate_index = 2
+                    while f'{stem}_{duplicate_index}{suffix}' in used_names:
+                        duplicate_index += 1
+                    candidate = f'{stem}_{duplicate_index}{suffix}'
+                used_names.add(candidate)
+                archive.write(attachment_path, candidate)
 
     output.seek(0)
     return output.read()
