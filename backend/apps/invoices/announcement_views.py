@@ -131,7 +131,7 @@ class PrivateAnnouncementImageView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, filename):
-        if '/' in filename or '\\\\' in filename or filename in ('.', '..'):
+        if '/' in filename or '\\' in filename or filename in ('.', '..'):
             raise Http404
         try:
             announcement = InvoiceAnnouncement.objects.get(
