@@ -126,7 +126,7 @@ class TestAdvancedInvoiceFiltersAndExports:
         assert response.status_code == 200
         assert response['Content-Type'].startswith('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         workbook = load_workbook(io.BytesIO(response.content), data_only=True)
-        assert workbook['报销清单']['C4'].value == 18.8
+        assert workbook['报销清单']['C3'].value == 18.8
 
     def test_item_manager_can_export_invoice_zip(self, uploader):
         create_invoice(creator=uploader, name='manager-zip-export')
