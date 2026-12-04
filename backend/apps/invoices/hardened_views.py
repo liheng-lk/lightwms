@@ -121,7 +121,7 @@ def _export_files_to_safe_zip(invoices) -> bytes:
     used_names: set[str] = set()
     sequence_by_item: dict[str, int] = {}
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
-        queryset = invoices.select_related('item', 'created_by').prefetch_related('attachments')
+        queryset = invoices.select_related('item', 'created_by').prefetch_related('attachments').order_by('item_id', 'created_at', 'id')
         for invoice in queryset:
             if not invoice.file:
                 continue
