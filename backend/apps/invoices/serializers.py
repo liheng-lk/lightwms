@@ -16,7 +16,7 @@ class InvoiceAttachmentSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_download_url(self, obj):
-        return f'/api/v1/private-media/invoice-attachments/{obj.file.split("/")[-1]}'
+        return f'/api/wms/private-media/invoice-attachments/{obj.file.split("/")[-1]}'
 
 
 class InvoiceSerializer(serializers.ModelSerializer):
