@@ -177,7 +177,7 @@ class InvoiceCategory(models.Model):
     sort_order = models.PositiveIntegerField(default=0)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
-        related_name='created_invoice_categories',
+        null=True, blank=True, related_name='created_invoice_categories',
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
