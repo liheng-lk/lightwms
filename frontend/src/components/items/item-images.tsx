@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { 
-  Upload, 
+  Upload, Camera, ImagePlus,
   Trash2, 
   Star, 
   Loader2,
@@ -38,6 +38,7 @@ export function ItemImages({ itemId, images, onUpdate }: ItemImagesProps) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [imageToDelete, setImageToDelete] = useState<ItemImage | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   
   const { canCreate } = usePermissions();
   const uploadMutation = useUploadImage();
@@ -82,6 +83,10 @@ export function ItemImages({ itemId, images, onUpdate }: ItemImagesProps) {
   const handleUploadClick = () => {
     fileInputRef.current?.click();
   };
+
+  const handleCameraClick = () => {
+    cameraInputRef.current?.click();
+  };
   
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -106,15 +111,13 @@ export function ItemImages({ itemId, images, onUpdate }: ItemImagesProps) {
         onSuccess: () => {
           onUpdate?.();
           // Reset file input
-          if (fileInputRef.current) {
-            fileInputRef.current.value = '';
-          }
+          if (fileInputRef.current) fileInputRef.current.value = '';
+          if (cameraInputRef.current) cameraInputRef.current.value = '';
         },
         onError: () => {
           // Reset file input on error
-          if (fileInputRef.current) {
-            fileInputRef.current.value = '';
-          }
+          if (fileInputRef.current) fileInputRef.current.value = '';
+          if (cameraInputRef.current) cameraInputRef.current.value = '';
         },
       }
     );
@@ -178,6 +181,14 @@ export function ItemImages({ itemId, images, onUpdate }: ItemImagesProps) {
         className="hidden"
         onChange={handleFileChange}
       />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={handleFileChange}
+      />
       
       {/* Main image display */}
       {sortedImages.length === 0 ? (
@@ -185,15 +196,26 @@ export function ItemImages({ itemId, images, onUpdate }: ItemImagesProps) {
           <ImageIcon className="h-12 w-12" />
           <span>暂无图片</span>
           {canManageImages && (
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={handleUploadClick}
-              disabled={isLoading}
-            >
-              <Upload className="h-4 w-4 mr-2" />
-              上传图片
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleCameraClick}
+                disabled={isLoading}
+              >
+                <Camera className="h-4 w-4 mr-2" />
+                拍照上传
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleUploadClick}
+                disabled={isLoading}
+              >
+                <ImagePlus className="h-4 w-4 mr-2" />
+                从相册/文件选择
+              </Button>
+            </div>
           )}
         </div>
       ) : (
@@ -277,22 +299,40 @@ export function ItemImages({ itemId, images, onUpdate }: ItemImagesProps) {
             
             {/* Upload button in thumbnail row */}
             {canManageImages && (
-              <button
-                onClick={handleUploadClick}
-                disabled={isLoading}
-                className={cn(
-                  'w-16 h-16 rounded-md border-2 border-dashed border-muted-foreground/30',
-                  'flex items-center justify-center flex-shrink-0',
-                  'hover:border-primary hover:bg-muted/50 transition-colors',
-                  isLoading && 'opacity-50 cursor-not-allowed'
-                )}
-              >
-                {uploadMutation.isPending ? (
-                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                ) : (
-                  <Upload className="h-5 w-5 text-muted-foreground" />
-                )}
-              </button>
+              <>
+                <button
+                  onClick={handleCameraClick}
+                  disabled={isLoading}
+                  title="拍照上传"
+                  aria-label="拍照上传"
+                  className={cn(
+                    'w-16 h-16 rounded-md border-2 border-dashed border-muted-foreground/30',
+                    'flex items-center justify-center flex-shrink-0',
+                    'hover:border-primary hover:bg-muted/50 transition-colors',
+                    isLoading && 'opacity-50 cursor-not-allowed'
+                  )}
+                >
+                  <Camera className="h-5 w-5 text-muted-foreground" />
+                </button>
+                <button
+                  onClick={handleUploadClick}
+                  disabled={isLoading}
+                  title="从相册或文件选择"
+                  aria-label="从相册或文件选择"
+                  className={cn(
+                    'w-16 h-16 rounded-md border-2 border-dashed border-muted-foreground/30',
+                    'flex items-center justify-center flex-shrink-0',
+                    'hover:border-primary hover:bg-muted/50 transition-colors',
+                    isLoading && 'opacity-50 cursor-not-allowed'
+                  )}
+                >
+                  {uploadMutation.isPending ? (
+                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                  ) : (
+                    <ImagePlus className="h-5 w-5 text-muted-foreground" />
+                  )}
+                </button>
+              </>
             )}
           </div>
         </>
