@@ -6,7 +6,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { KeyRound, Loader2, ShieldCheck } from 'lucide-react';
-import { toast } from 'sonner';
 import { useAuth } from '@/providers/auth-provider';
 import { useChangePassword } from '@/lib/hooks/use-users';
 import { Button } from '@/components/ui/button';
@@ -48,7 +47,6 @@ export default function ForcedPasswordChangePage() {
       });
       // 修改密码会使旧 JWT 立即失效，清除本地会话后要求用新密码重新登录。
       await logout();
-      toast.success('密码修改成功，请使用新密码重新登录');
       window.location.replace('/login/?passwordChanged=1');
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : '密码修改失败，请重试');
