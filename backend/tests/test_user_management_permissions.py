@@ -143,6 +143,24 @@ class TestPasswordManagement:
         assert ordinary.must_change_password is True
         assert ordinary.tokens_invalid_before is not None
 
+    def test_reset_user_can_login_and_me_reports_forced_password_change(self, api_client, admin, ordinary):
+        api_client.force_authenticate(user=admin)
+        reset_response = api_client.post(f'/api/v1/users/{ordinary.id}/reset-password/')
+        assert reset_response.status_code == 200
+        temporary_password = reset_response.data['temporary_password']
+
+        api_client.force_authenticate(user=None)
+        login_response = api_client.post(
+            '/api/v1/auth/login/',
+            {'username': ordinary.username, 'password': temporary_password},
+            format='json',
+        )
+        assert login_response.status_code == 200
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_response.data['access']}")
+        me_response = api_client.get('/api/v1/users/me/')
+        assert me_response.status_code == 200
+        assert me_response.data['must_change_password'] is True
+
     def test_manager_cannot_set_another_users_password(self, api_client, manager, ordinary):
         api_client.force_authenticate(user=manager)
         response = api_client.post(
