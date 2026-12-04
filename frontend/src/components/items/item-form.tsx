@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { FileText, X, Upload, Trash2 } from 'lucide-react';
+import { FileText, X, Upload, Trash2, Camera, ImagePlus } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -44,7 +44,7 @@ import {
 } from '@/components/ui/select';
 import { TreeSelect } from './tree-select';
 import { useCategoryTree, useLocationTree } from '@/lib/hooks/use-trees';
-import { useCreateItem, useUpdateItem, useDeleteItem } from '@/lib/hooks/use-items';
+import { useCreateItem, useUpdateItem, useDeleteItem, useUploadImage } from '@/lib/hooks/use-items';
 import { useCreateInvoice } from '@/lib/hooks/use-invoices';
 import type { Item, ItemType } from '@/lib/types';
 
@@ -55,8 +55,6 @@ const ACCEPTED_INVOICE_EXTENSIONS = '.pdf,.jpg,.jpeg,.png';
 // Form validation schema
 const itemFormSchema = z.object({
   name: z.string().min(1, '请输入物品名称'),
-  sku: z.string().min(1, '请输入 SKU'),
-  barcode: z.string().optional(),
   category: z.number().optional().nullable(),
   location: z.number({ error: '请选择库位' }),
   type: z.enum(['reusable', 'consumable'], { error: '请选择物品类型' }),
@@ -93,6 +91,10 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
   const { mutate: createItem, isPending: isCreating } = useCreateItem();
   const { mutate: updateItem, isPending: isUpdating } = useUpdateItem();
   const { mutate: deleteItem, isPending: isDeleting } = useDeleteItem();
+  const { mutate: uploadImage, isPending: isUploadingImage } = useUploadImage();
+  const [itemImage, setItemImage] = useState<File | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const { mutate: createInvoice, isPending: isCreatingInvoice } = useCreateInvoice();
   
   // Invoice file state - Requirements 23.1, 23.2
@@ -101,7 +103,7 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
   const [invoiceCategory, setInvoiceCategory] = useState<string>('采购');
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  const isPending = isCreating || isUpdating || isCreatingInvoice || isDeleting;
+  const isPending = isCreating || isUpdating || isCreatingInvoice || isDeleting || isUploadingImage;
 
   // Handle delete item
   const handleDelete = () => {
@@ -118,8 +120,6 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
     resolver: zodResolver(itemFormSchema),
     defaultValues: {
       name: '',
-      sku: '',
-      barcode: '',
       category: null,
       location: undefined,
       type: 'reusable',
@@ -135,6 +135,7 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
   useEffect(() => {
     if (open) {
       // Reset invoice state
+      setItemImage(null);
       setInvoiceFile(null);
       setInvoiceAmount('');
       setInvoiceCategory('采购');
@@ -142,8 +143,6 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
       if (item) {
         form.reset({
           name: item.name,
-          sku: item.sku,
-          barcode: item.barcode || '',
           category: item.category || null,
           location: item.location,
           type: (item.item_type || item.type || 'reusable') as ItemType,
@@ -154,8 +153,6 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
       } else {
         form.reset({
           name: '',
-          sku: '',
-          barcode: '',
           category: null,
           location: undefined,
           type: 'reusable',
@@ -190,7 +187,6 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
       // Update existing item - only send editable fields
       const updateData: Record<string, unknown> = {
         name: data.name,
-        barcode: data.barcode || null,
         category: data.category || null,
         location: data.location,
         unit: data.unit || '',
@@ -206,9 +202,15 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
         { id: item.id, data: updateData },
         {
           onSuccess: () => {
-            form.reset();
-            onOpenChange(false);
-            onSuccess?.();
+            if (itemImage) {
+              uploadImage({ itemId: item.id, file: itemImage, is_primary: true }, {
+                onSuccess: () => { form.reset(); setItemImage(null); onOpenChange(false); onSuccess?.(); },
+              });
+            } else {
+              form.reset();
+              onOpenChange(false);
+              onSuccess?.();
+            }
           },
         }
       );
@@ -216,8 +218,6 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
       // Create new item
       const submitData = {
         name: data.name,
-        sku: data.sku,
-        barcode: data.barcode || null,
         category: data.category || null,
         location: data.location,
         type: data.type,
@@ -230,6 +230,7 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
 
       createItem(submitData, {
         onSuccess: (createdItem) => {
+          const finishCreate = () => {
           // If invoice file is provided, create invoice - Requirements 23.1
           if (invoiceFile) {
             // Validate invoice amount is provided
@@ -271,6 +272,12 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
             onOpenChange(false);
             onSuccess?.();
           }
+          };
+          if (itemImage) {
+            uploadImage({ itemId: createdItem.id, file: itemImage, is_primary: true }, { onSuccess: finishCreate, onError: finishCreate });
+          } else {
+            finishCreate();
+          }
         },
       });
     }
@@ -294,25 +301,6 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
                   <FormLabel>名称 *</FormLabel>
                   <FormControl>
                     <Input placeholder="例如：MacBook Pro 14寸 / A4打印纸" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* SKU */}
-            <FormField
-              control={form.control}
-              name="sku"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>SKU *</FormLabel>
-                  <FormControl>
-                    <Input 
-                      placeholder="例如：LAPTOP-001 / PAPER-A4-500" 
-                      {...field} 
-                      disabled={isEditing}
-                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -446,20 +434,21 @@ export function ItemForm({ item, open, onOpenChange, onSuccess }: ItemFormProps)
               )}
             />
 
-            {/* 条码 */}
-            <FormField
-              control={form.control}
-              name="barcode"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>条码</FormLabel>
-                  <FormControl>
-                    <Input placeholder="可选，留空可自动生成" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* 物品图片：可上传相册图片或直接调用手机摄像头 */}
+            <div className="space-y-3 rounded-lg border p-3">
+              <div>
+                <FormLabel>物品图片（可选）</FormLabel>
+                <FormDescription className="text-xs">可从设备选择图片，或使用手机后置摄像头现场拍摄。保存物品后自动关联图片。</FormDescription>
+              </div>
+              <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => setItemImage(e.target.files?.[0] ?? null)} />
+              <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => setItemImage(e.target.files?.[0] ?? null)} />
+              {itemImage && <div className="text-sm text-muted-foreground truncate">{itemImage.name}</div>}
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => imageInputRef.current?.click()}><ImagePlus className="mr-2 h-4 w-4" />上传图片</Button>
+                <Button type="button" variant="outline" onClick={() => cameraInputRef.current?.click()}><Camera className="mr-2 h-4 w-4" />手机拍照</Button>
+                {itemImage && <Button type="button" variant="ghost" onClick={() => { setItemImage(null); if(imageInputRef.current) imageInputRef.current.value=''; if(cameraInputRef.current) cameraInputRef.current.value=''; }}><X className="mr-2 h-4 w-4" />移除</Button>}
+              </div>
+            </div>
 
             {/* 单位 */}
             <FormField
