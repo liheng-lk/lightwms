@@ -152,9 +152,8 @@ export default function InvoicesPage() {
     if (!open) setStatusInvoice(undefined);
   };
 
-  // Reimbursement approval and bulk destructive actions are system-level
-  // administration. Item Managers can still list/create/edit/delete individual
-  // inventory invoices globally, but cannot approve reimbursement state.
+  // Only Super Admin records the actual reimbursement completion state; this is
+  // bookkeeping, not an approval workflow.
   const canBatchOperate = isSuperAdmin;
   const canExport = isSuperAdmin || isItemManager;
 
@@ -222,7 +221,6 @@ export default function InvoicesPage() {
             <SelectContent>
               <SelectItem value="pending">未报销</SelectItem>
               <SelectItem value="reimbursed">已报销</SelectItem>
-              <SelectItem value="rejected">无法报销</SelectItem>
             </SelectContent>
           </Select>
           <Button
