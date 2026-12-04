@@ -101,6 +101,11 @@ function LoginForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          {searchParams.get('passwordChanged') === '1' && (
+            <div className="p-3 text-sm text-green-700 bg-green-500/10 rounded-md" role="status">
+              密码已修改成功，请使用新密码重新登录。
+            </div>
+          )}
           {error && (
             <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">
               {error}
@@ -148,11 +153,13 @@ function LoginForm() {
             )}
           </Button>
           
-          <div className="text-center text-sm text-muted-foreground">
-            还没有账号？{' '}
+          <div className="flex items-center justify-between text-sm">
+            <Link href="/forgot-password" className="text-primary hover:underline">忘记密码？</Link>
+            <span className="text-muted-foreground">还没有账号？{' '}
             <Link href="/register" className="text-primary hover:underline">
               立即注册
             </Link>
+          </span>
           </div>
         </form>
       </CardContent>

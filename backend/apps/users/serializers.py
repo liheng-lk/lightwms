@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import User, UserRole, InviteCode, InviteCodeStatus
+from .models import User, UserRole, InviteCode, InviteCodeStatus, UserSecurityQuestion
 
 
 def validate_account_password(value: str) -> str:
@@ -222,6 +222,47 @@ class UserCreateResponseSerializer(serializers.Serializer):
 class ChangePasswordSerializer(serializers.Serializer):
     old_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True, min_length=8, validators=[validate_account_password])
+
+
+class SecurityQuestionItemSerializer(serializers.Serializer):
+    question = serializers.CharField(max_length=200, trim_whitespace=True)
+    answer = serializers.CharField(max_length=100, write_only=True, trim_whitespace=True)
+
+
+class SecurityQuestionsUpdateSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
+    questions = SecurityQuestionItemSerializer(many=True, min_length=3, max_length=3)
+
+    def validate_questions(self, value):
+        normalized = [item['question'].casefold() for item in value]
+        if len(set(normalized)) != 3:
+            raise serializers.ValidationError('三个密保问题不能重复')
+        if any(not item['answer'].strip() for item in value):
+            raise serializers.ValidationError('每个密保问题都必须设置答案')
+        return value
+
+
+class RecoveryQuestionsLookupSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=150, trim_whitespace=True)
+
+
+class RecoveryAnswerSerializer(serializers.Serializer):
+    question_id = serializers.IntegerField(min_value=1)
+    answer = serializers.CharField(max_length=100, trim_whitespace=True)
+
+
+class SecurityQuestionPasswordResetSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=150, trim_whitespace=True)
+    answers = RecoveryAnswerSerializer(many=True, min_length=3, max_length=3)
+    new_password = serializers.CharField(
+        write_only=True, min_length=8, validators=[validate_account_password]
+    )
+
+    def validate_answers(self, value):
+        ids = [item['question_id'] for item in value]
+        if len(set(ids)) != 3:
+            raise serializers.ValidationError('密保问题不能重复')
+        return value
 
 
 class AdminSetPasswordSerializer(serializers.Serializer):
