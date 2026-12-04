@@ -13,7 +13,7 @@ from .hardened_views import (
     InvoiceBatchStatusUpdateView,
     InvoiceBatchDeleteView,
 )
-from .metadata_views import InvoiceUploadersView
+from .metadata_views import InvoiceUploadersView, MonthlyInvoiceDashboardView
 from .permission_views import (
     InvoiceStatusUpdateView,
     InvoiceCategoriesView,
@@ -36,6 +36,7 @@ urlpatterns = [
     path('invoices/categories/', InvoiceCategoriesView.as_view(), name='invoice-categories'),
     path('invoices/months/', InvoiceMonthsView.as_view(), name='invoice-months'),
     path('invoices/uploaders/', InvoiceUploadersView.as_view(), name='invoice-uploaders'),
+    path('invoices/dashboard/monthly/', MonthlyInvoiceDashboardView.as_view(), name='invoice-dashboard-monthly'),
     path(
         'private-media/invoices/<path:path>',
         PrivateInvoiceFileView.as_view(),
