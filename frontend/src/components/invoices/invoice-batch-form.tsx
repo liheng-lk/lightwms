@@ -168,16 +168,29 @@ export function InvoiceBatchForm({ open, onOpenChange, onSuccess }: Props) {
                 <Label className="flex items-center gap-2"><Paperclip className="h-4 w-4" />对应证明附件（可选）</Label>
                 <input
                   id={`invoice-attachments-${index}`}
-                  type="file" accept={ACCEPT} multiple className="block w-full text-sm"
+                  type="file"
+                  accept={ACCEPT}
+                  multiple
+                  className="sr-only"
                   onChange={(e) => {
                     const selected = Array.from(e.target.files || []);
                     if (selected.some((file) => !ALLOWED.has(file.type) || file.size > 10 * 1024 * 1024)) {
-                      setError('附件仅支持 PDF/JPG/PNG，单个文件不超过 10MB'); return;
+                      setError('附件仅支持 PDF/JPG/PNG，单个文件不超过 10MB');
+                      e.currentTarget.value = '';
+                      return;
                     }
                     updateEntry(index, { attachments: [...entry.attachments, ...selected] });
                     e.currentTarget.value = '';
                   }}
                 />
+                <label
+                  htmlFor={`invoice-attachments-${index}`}
+                  className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"
+                >
+                  <Paperclip className="mr-2 h-4 w-4" />
+                  选择证明附件（可选）
+                </label>
+                <p className="text-xs text-muted-foreground">可多选 PDF、JPG、PNG；每张发票分别上传自己的证明材料，单个文件不超过 10MB。</p>
                 {entry.attachments.map((file, attachmentIndex) => (
                   <div key={`${file.name}-${attachmentIndex}`} className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span className="truncate">{String(attachmentIndex + 1).padStart(2, '0')} · {file.name}</span>
