@@ -112,7 +112,11 @@ export default function InvoicesPage() {
   };
 
   const handleReimbursementExport = () => {
-    reimbursementExportMutation.mutate(filterParams);
+    const ids = [...selectedIds];
+    reimbursementExportMutation.mutate(
+      { params: filterParams, ids: ids.length > 0 ? ids : undefined },
+      { onSuccess: () => { if (ids.length > 0) setSelectedIds([]); } },
+    );
   };
 
   const handleClearSelection = () => setSelectedIds([]);
@@ -168,7 +172,7 @@ export default function InvoicesPage() {
               '物品管理员可查看、登记和编辑全部库存相关发票',
               '在新增物品时也可以同时上传发票',
               '可按类别、状态、月份、上传者和自定义日期范围筛选',
-              '发票文件 ZIP 和报销清单 Excel 会继承当前筛选条件',
+              '未勾选时按当前筛选条件导出全部报销清单；勾选发票后仅导出选中记录',
               '同一物品可以一次多选上传多张发票，每张发票可单独添加证明附件',
               '证明附件与对应发票关联，导出时平铺在同一目录并按发票编号命名',
               '超级管理员可发布报销类别注意事项公告，不设置逐笔报销审核',
@@ -196,7 +200,7 @@ export default function InvoicesPage() {
                 disabled={reimbursementExportMutation.isPending}
               >
                 <FileSpreadsheet className="h-4 w-4 mr-2" />
-                {reimbursementExportMutation.isPending ? '导出中...' : '报销清单 Excel'}
+                {reimbursementExportMutation.isPending ? '导出中...' : selectedIds.length > 0 ? `导出选中报销清单 (${selectedIds.length})` : '报销清单 Excel'}
               </Button>
             </>
           )}
