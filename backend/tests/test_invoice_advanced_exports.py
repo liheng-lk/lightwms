@@ -116,3 +116,52 @@ class TestAdvancedInvoiceFiltersAndExports:
 
         assert response.status_code == 400
         assert response.data['code'] == 'INVALID_FILTER'
+
+
+    def test_item_manager_can_export_reimbursement_excel(self, uploader):
+        create_invoice(creator=uploader, name='manager-export', amount='18.80')
+        client = APIClient()
+        client.force_authenticate(user=uploader)
+        response = client.get('/api/v1/invoices/export/reimbursement/')
+        assert response.status_code == 200
+        assert response['Content-Type'].startswith('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        workbook = load_workbook(io.BytesIO(response.content), data_only=True)
+        assert workbook['报销清单']['C4'].value == 18.8
+
+    def test_item_manager_can_export_invoice_zip(self, uploader):
+        create_invoice(creator=uploader, name='manager-zip-export')
+        client = APIClient()
+        client.force_authenticate(user=uploader)
+        response = client.get('/api/v1/invoices/export/')
+        assert response.status_code == 200
+        assert response['Content-Type'] == 'application/zip'
+        assert response.content[:2] == b'PK'
+
+    def test_item_manager_can_export_selected_invoice_zip(self, uploader):
+        invoice = create_invoice(creator=uploader, name='manager-selected-export')
+        client = APIClient()
+        client.force_authenticate(user=uploader)
+        response = client.post('/api/v1/invoices/export/', {'ids': [invoice.id]}, format='json')
+        assert response.status_code == 200
+        assert response['Content-Type'] == 'application/zip'
+
+    def test_read_only_user_cannot_export_invoice_files_or_reimbursement(self, uploader):
+        ordinary = User.objects.create_user(
+            username='invoice_read_only', password='testpass123',
+            role=UserRole.READ_ONLY_USER, is_active=True,
+        )
+        client = APIClient()
+        client.force_authenticate(user=ordinary)
+        assert client.get('/api/v1/invoices/export/').status_code == 403
+        assert client.get('/api/v1/invoices/export/reimbursement/').status_code == 403
+
+    def test_item_manager_cannot_batch_approve_or_delete(self, uploader):
+        invoice = create_invoice(creator=uploader, name='manager-no-admin')
+        client = APIClient()
+        client.force_authenticate(user=uploader)
+        status_response = client.post('/api/v1/invoices/batch/status/', {'ids': [invoice.id], 'status': InvoiceStatus.REIMBURSED}, format='json')
+        delete_response = client.post('/api/v1/invoices/batch/delete/', {'ids': [invoice.id]}, format='json')
+        assert status_response.status_code == 403
+        assert delete_response.status_code == 403
+        invoice.refresh_from_db()
+        assert invoice.status == InvoiceStatus.PENDING
