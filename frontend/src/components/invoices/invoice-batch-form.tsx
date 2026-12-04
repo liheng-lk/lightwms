@@ -7,11 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCreateInvoiceBatch } from '@/lib/hooks/use-invoices';
+import { useItems } from '@/lib/hooks/use-items';
+import { apiFetch } from '@/lib/api/client';
 
 const ACCEPT = '.pdf,.jpg,.jpeg,.png';
 const ALLOWED = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 
-type SelectedInvoice = { file: File; amount: string; attachments: File[] };
+type SelectedInvoice = { file: File; amount: string; attachments: File[]; ocrState: 'recognizing' | 'recognized' | 'manual' };
 
 interface Props {
   open: boolean;
@@ -29,6 +31,7 @@ export function InvoiceBatchForm({ open, onOpenChange, onSuccess }: Props) {
   const [error, setError] = useState('');
   const invoiceInput = useRef<HTMLInputElement>(null);
   const mutation = useCreateInvoiceBatch();
+  const { data: itemsData } = useItems({ page: 1, page_size: 100 });
 
   useEffect(() => {
     if (open) {
@@ -47,8 +50,9 @@ export function InvoiceBatchForm({ open, onOpenChange, onSuccess }: Props) {
       return;
     }
     setError('');
+    const newEntries = incoming.map((file) => ({ file, amount: '0.00', attachments: [], ocrState: 'recognizing' as const }));
     setEntries((old) => {
-      const combined = [...old, ...incoming.map((file) => ({ file, amount: '0.00', attachments: [] }))];
+      const combined = [...old, ...newEntries];
       if (combined.length > 30) {
         setError('一次最多登记 30 张发票');
         return old;
@@ -56,6 +60,18 @@ export function InvoiceBatchForm({ open, onOpenChange, onSuccess }: Props) {
       return combined;
     });
     if (invoiceInput.current) invoiceInput.current.value = '';
+    incoming.forEach(async (file) => {
+      const form = new FormData();
+      form.append('file', file);
+      try {
+        const result = await apiFetch<{ amount: string | null; needs_manual_confirmation?: boolean }>('/invoices/ocr/', { method: 'POST', body: form });
+        setEntries((old) => old.map((entry) => entry.file === file
+          ? { ...entry, amount: result.amount ?? entry.amount, ocrState: result.amount ? 'recognized' : 'manual' }
+          : entry));
+      } catch {
+        setEntries((old) => old.map((entry) => entry.file === file ? { ...entry, ocrState: 'manual' } : entry));
+      }
+    });
   };
 
   const updateEntry = (index: number, patch: Partial<SelectedInvoice>) => {
@@ -102,8 +118,11 @@ export function InvoiceBatchForm({ open, onOpenChange, onSuccess }: Props) {
               </select>
             </div>
             <div className="space-y-2">
-              <Label>关联物品 ID（可选）</Label>
-              <Input type="number" min="1" value={itemId} onChange={(e) => setItemId(e.target.value)} placeholder="已有物品档案时填写" />
+              <Label>关联已有物品（可选）</Label>
+              <select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+                <option value="">不关联已有物品</option>
+                {(itemsData?.results || []).map((item) => <option key={item.id} value={String(item.id)}>{item.name} · {item.quantity} {item.unit}</option>)}
+              </select>
             </div>
             <div className="space-y-2">
               <Label>自定义类型</Label>
@@ -132,7 +151,7 @@ export function InvoiceBatchForm({ open, onOpenChange, onSuccess }: Props) {
                 <FileText className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{entry.file.name}</p>
-                  <p className="text-xs text-muted-foreground">{(entry.file.size / 1024 / 1024).toFixed(2)} MB</p>
+                  <p className="text-xs text-muted-foreground">{(entry.file.size / 1024 / 1024).toFixed(2)} MB · {entry.ocrState === 'recognizing' ? '正在识别金额…' : entry.ocrState === 'recognized' ? 'OCR 已提取金额，请核对' : '请手动确认金额'}</p>
                 </div>
                 <Button type="button" variant="ghost" size="icon" onClick={() => setEntries((old) => old.filter((_, i) => i !== index))}><X className="h-4 w-4" /></Button>
               </div>
