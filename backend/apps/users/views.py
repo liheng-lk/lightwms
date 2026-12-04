@@ -293,9 +293,8 @@ class SecurityQuestionPasswordResetView(APIView):
 
         if not valid:
             try:
-                cache.add(rate_key, 1, self.FAILURE_WINDOW_SECONDS)
-                if cache.get(rate_key, 0) < self.FAILURE_LIMIT:
-                    cache.incr(rate_key)
+                if not cache.add(rate_key, 1, self.FAILURE_WINDOW_SECONDS):
+                cache.incr(rate_key)
             except Exception:
                 pass
             return Response(
