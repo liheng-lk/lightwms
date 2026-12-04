@@ -287,8 +287,8 @@ class InvoiceBatchDeleteView(BaseInvoiceBatchDeleteView):
 
 
 class InvoiceExportView(BaseInvoiceExportView):
-    """Super-admin ZIP export with path confinement and strict selected-ID semantics."""
-    permission_classes = [IsSuperAdmin]
+    """Manager/admin ZIP export with path confinement and strict selected-ID semantics."""
+    permission_classes = [IsItemManagerOrSuperAdmin]
 
     def get(self, request):
         invoices = InvoiceService.list(

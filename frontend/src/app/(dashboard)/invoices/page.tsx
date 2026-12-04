@@ -42,7 +42,7 @@ const PAGE_SIZES = [10, 20, 50];
 export default function InvoicesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { canCreate, isSuperAdmin } = usePermissions();
+  const { canCreate, isSuperAdmin, isItemManager } = usePermissions();
 
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | undefined>();
@@ -155,6 +155,7 @@ export default function InvoicesPage() {
   // administration. Item Managers can still list/create/edit/delete individual
   // inventory invoices globally, but cannot approve reimbursement state.
   const canBatchOperate = isSuperAdmin;
+  const canExport = isSuperAdmin || isItemManager;
 
   return (
     <div className="space-y-4">
@@ -173,7 +174,7 @@ export default function InvoicesPage() {
           />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {isSuperAdmin && (
+          {canExport && (
             <>
               <Button
                 variant="outline"
@@ -244,9 +245,9 @@ export default function InvoicesPage() {
         isLoading={isLoading}
         onEdit={setEditingInvoice}
         onStatusChange={isSuperAdmin ? setStatusInvoice : undefined}
-        selectable={canBatchOperate}
+        selectable={canExport}
         selectedIds={selectedIds}
-        onSelectionChange={canBatchOperate ? setSelectedIds : undefined}
+        onSelectionChange={canExport ? setSelectedIds : undefined}
       />
 
       {data && data.count > 0 && (
