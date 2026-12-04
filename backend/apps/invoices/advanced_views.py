@@ -22,6 +22,7 @@ from .hardened_views import (
 )
 from .serializers import InvoiceSerializer
 from .services import InvoiceService
+from .models import Invoice
 from core.exceptions import BusinessConflictError
 
 
@@ -169,24 +170,53 @@ def _reimbursement_excel(invoices) -> bytes:
 
 
 class ReimbursementExcelExportView(APIView):
-    """Export the current invoice filter as an Excel reimbursement list."""
+    """Export all filtered invoices (GET) or only explicitly selected invoices (POST)."""
 
     permission_classes = [IsItemManagerOrSuperAdmin]
 
-    def get(self, request):
-        try:
-            invoices = _filtered_invoices(request.query_params)
-        except ValueError as exc:
-            return _validation_response(exc)
-
+    def _response(self, invoices, filename):
         content = _reimbursement_excel(invoices)
-        start = request.query_params.get('date_from') or 'all'
-        end = request.query_params.get('date_to') or 'all'
         response = HttpResponse(
             content,
             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         )
-        response['Content-Disposition'] = (
-            f'attachment; filename="reimbursement_{start}_{end}.xlsx"'
-        )
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
         return response
+
+    def get(self, request):
+        # No selection: preserve the existing behavior and export all matching filters.
+        try:
+            invoices = _filtered_invoices(request.query_params)
+        except ValueError as exc:
+            return _validation_response(exc)
+        start = request.query_params.get('date_from') or 'all'
+        end = request.query_params.get('date_to') or 'all'
+        return self._response(invoices, f'reimbursement_{start}_{end}.xlsx')
+
+    def post(self, request):
+        raw_ids = request.data.get('ids')
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return Response(
+                {'code': 'INVALID_REQUEST', 'message': 'ids must be a non-empty list', 'details': None},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            ids = list(dict.fromkeys(int(value) for value in raw_ids))
+        except (TypeError, ValueError):
+            return Response(
+                {'code': 'INVALID_REQUEST', 'message': 'ids must contain valid invoice IDs', 'details': None},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        invoices = list(
+            Invoice.objects.select_related('item', 'created_by')
+            .filter(id__in=ids)
+            .order_by('created_at', 'id')
+        )
+        if len(invoices) != len(ids):
+            found = {invoice.id for invoice in invoices}
+            missing = [invoice_id for invoice_id in ids if invoice_id not in found]
+            return Response(
+                {'code': 'NOT_FOUND', 'message': 'One or more invoices were not found.', 'details': {'ids': missing}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return self._response(invoices, f'reimbursement_selected_{len(ids)}.xlsx')
