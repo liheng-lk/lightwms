@@ -131,6 +131,17 @@ class TestItemCreateEndpoint:
         assert response.data['type'] == 'reusable'
         assert response.data['status'] == 'available'
 
+    def test_create_item_without_sku_generates_internal_identifier(self, api_client, super_admin, location):
+        api_client.force_authenticate(user=super_admin)
+        response = api_client.post('/api/v1/items/', {
+            'name': '物品登记无需填写SKU',
+            'location': location.id,
+            'type': 'reusable',
+        })
+        assert response.status_code == status.HTTP_201_CREATED
+        assert response.data['sku'].startswith('ITM-')
+        assert len(response.data['sku']) == 20
+
     def test_create_consumable_item(self, api_client, super_admin, location, category):
         api_client.force_authenticate(user=super_admin)
         response = api_client.post('/api/v1/items/', {
