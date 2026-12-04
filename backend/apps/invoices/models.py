@@ -118,3 +118,51 @@ class Invoice(models.Model):
     def item_name(self) -> str:
         """Get associated item name if exists."""
         return self.item.name if self.item else ''
+
+
+class InvoiceAttachment(models.Model):
+    """Supporting document explicitly linked to one invoice."""
+
+    invoice = models.ForeignKey(
+        Invoice, on_delete=models.CASCADE, related_name='attachments'
+    )
+    file = models.CharField(max_length=500)
+    original_filename = models.CharField(max_length=255)
+    attachment_type = models.CharField(max_length=100, blank=True, default='')
+    sequence = models.PositiveIntegerField(default=1)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='uploaded_invoice_attachments',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'invoices_invoiceattachment'
+        ordering = ['invoice_id', 'sequence', 'id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['invoice', 'sequence'],
+                name='uq_invoice_attachment_sequence',
+            ),
+        ]
+
+
+class InvoiceAnnouncement(models.Model):
+    """Administrator-published reimbursement guidance; not an approval workflow."""
+
+    title = models.CharField(max_length=200)
+    content = models.TextField()
+    image = models.CharField(max_length=500, blank=True, default='')
+    image_original_filename = models.CharField(max_length=255, blank=True, default='')
+    is_pinned = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='invoice_announcements',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'invoices_invoiceannouncement'
+        ordering = ['-is_pinned', '-created_at']
