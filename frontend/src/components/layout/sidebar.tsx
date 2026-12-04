@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Package, FolderTree, MapPin, LayoutDashboard, Warehouse, Users, Ticket, Settings, Receipt, FileText, ShieldCheck, Bell,
+  Package, FolderTree, MapPin, LayoutDashboard, Warehouse, Users, Ticket, Settings, Receipt, FileText, ShieldCheck, Bell, Tags,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/providers/auth-provider';
@@ -27,6 +27,7 @@ const navItems: NavItem[] = [
   { title: '物品台账', href: '/items', icon: Package },
   { title: '发票登记', href: '/invoices', icon: Receipt, roles: managerRoles },
   { title: '报销注意事项', href: '/announcements', icon: Bell },
+  { title: '发票类别管理', href: '/invoice-categories', icon: Tags, roles: ['super_admin'] },
   { title: '分类管理', href: '/categories', icon: FolderTree, roles: managerRoles },
   { title: '库位管理', href: '/locations', icon: MapPin, roles: managerRoles },
   { title: '仓库管理', href: '/warehouses', icon: Warehouse, roles: managerRoles },
