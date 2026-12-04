@@ -106,6 +106,50 @@ class TestAdvancedInvoiceFiltersAndExports:
         assert sheet['A4'].value == '合计'
         assert sheet['C4'].value == 20
 
+    def test_reimbursement_excel_post_exports_only_selected_invoice_ids(self, admin, uploader):
+        selected = create_invoice(creator=uploader, name='selected-for-reimbursement', amount='12.50')
+        unselected = create_invoice(creator=admin, name='must-not-be-included', amount='99.00')
+        client = APIClient()
+        client.force_authenticate(user=admin)
+
+        response = client.post(
+            '/api/v1/invoices/export/reimbursement/',
+            {'ids': [selected.id]},
+            format='json',
+        )
+
+        assert response.status_code == 200
+        assert 'reimbursement_selected_1.xlsx' in response['Content-Disposition']
+        workbook = load_workbook(io.BytesIO(response.content), data_only=True)
+        sheet = workbook['报销清单']
+        assert sheet['B2'].value == selected.name
+        assert sheet['C2'].value == 12.5
+        assert sheet['B3'].value == '合计'
+        assert sheet['C3'].value == 12.5
+        assert unselected.name not in [sheet.cell(row=row, column=2).value for row in range(2, sheet.max_row + 1)]
+
+    def test_reimbursement_excel_selected_export_rejects_missing_ids(self, admin):
+        client = APIClient()
+        client.force_authenticate(user=admin)
+        response = client.post(
+            '/api/v1/invoices/export/reimbursement/',
+            {'ids': [987654321]},
+            format='json',
+        )
+        assert response.status_code == 404
+        assert response.data['code'] == 'NOT_FOUND'
+
+    def test_reimbursement_excel_selected_export_requires_non_empty_ids(self, admin):
+        client = APIClient()
+        client.force_authenticate(user=admin)
+        response = client.post(
+            '/api/v1/invoices/export/reimbursement/',
+            {'ids': []},
+            format='json',
+        )
+        assert response.status_code == 400
+        assert response.data['code'] == 'INVALID_REQUEST'
+
     def test_invalid_date_range_returns_400(self, admin):
         client = APIClient()
         client.force_authenticate(user=admin)
