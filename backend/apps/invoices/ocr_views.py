@@ -34,15 +34,15 @@ def _extract_text(upload):
         document = fitz.open(stream=raw, filetype='pdf')
         if document.page_count > MAX_PDF_PAGES:
             raise ValueError(f'单个 PDF 最多识别 {MAX_PDF_PAGES} 页')
-        text = '\\n'.join(page.get_text('text') for page in document)
+        text = '\n'.join(page.get_text('text') for page in document)
         engine = 'pdf-text'
-        if len(re.sub(r'\\s+', '', text)) < 20:
+        if len(re.sub(r'\s+', '', text)) < 20 or _extract_invoice_fields(text)['amount'] is None:
             pages = []
             for page in document:
                 pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
                 image = Image.open(io.BytesIO(pixmap.tobytes('png')))
                 pages.append(pytesseract.image_to_string(image, lang='chi_sim+eng'))
-            text = '\\n'.join(pages)
+            text = '\n'.join(pages)
             engine = 'tesseract'
         document.close()
         return text, engine
@@ -55,12 +55,12 @@ def _extract_text(upload):
 
 
 def _extract_invoice_fields(text):
-    compact = re.sub(r'[，,](?=\\d{3}(?:\\D|$))', '', text)
+    compact = re.sub(r'[，,](?=\d{3}(?:\D|$))', '', text)
     amount_patterns = [
-        r'价税合计[^\\d]{0,30}([0-9]+\\.[0-9]{2})',
-        r'小写[^\\d]{0,30}([0-9]+\\.[0-9]{2})',
-        r'合计金额[^\\d]{0,30}([0-9]+\\.[0-9]{2})',
-        r'金额合计[^\\d]{0,30}([0-9]+\\.[0-9]{2})',
+        r'价税合计[^\d]{0,30}([0-9]+\.[0-9]{2})',
+        r'小写[^\d]{0,30}([0-9]+\.[0-9]{2})',
+        r'合计金额[^\d]{0,30}([0-9]+\.[0-9]{2})',
+        r'金额合计[^\d]{0,30}([0-9]+\.[0-9]{2})',
     ]
     amount = None
     for pattern in amount_patterns:
@@ -72,8 +72,8 @@ def _extract_invoice_fields(text):
             except InvalidOperation:
                 pass
 
-    number_match = re.search(r'(?:发票号码|票据号码)\\s*[:：]?\\s*([0-9]{8,20})', text)
-    date_match = re.search(r'(20\\d{2})[年/-](\\d{1,2})[月/-](\\d{1,2})日?', text)
+    number_match = re.search(r'(?:发票号码|票据号码)\s*[:：]?\s*([0-9]{8,20})', text)
+    date_match = re.search(r'(20\d{2})[年/-](\d{1,2})[月/-](\d{1,2})日?', text)
     issue_date = None
     if date_match:
         issue_date = f'{date_match.group(1)}-{int(date_match.group(2)):02d}-{int(date_match.group(3)):02d}'
