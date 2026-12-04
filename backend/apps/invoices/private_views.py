@@ -63,7 +63,7 @@ class PrivateInvoiceAttachmentView(APIView):
     permission_classes = [IsItemManagerOrSuperAdmin]
 
     def get(self, request, filename: str):
-        if '/' in filename or '\\\\' in filename or filename in ('.', '..'):
+        if '/' in filename or '\\' in filename or filename in ('.', '..'):
             raise Http404
         try:
             attachment = InvoiceAttachment.objects.select_related('invoice').get(
