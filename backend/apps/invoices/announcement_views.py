@@ -26,7 +26,7 @@ def _announcement_data(obj):
         'title': obj.title,
         'content': obj.content,
         'image': obj.image,
-        'image_url': f'/api/v1/private-media/announcements/{obj.image.split("/")[-1]}' if obj.image else '',
+        'image_url': f'/api/wms/private-media/announcements/{obj.image.split("/")[-1]}' if obj.image else '',
         'is_pinned': obj.is_pinned,
         'created_by': obj.created_by.username,
         'created_at': obj.created_at.isoformat(),
