@@ -155,7 +155,7 @@ export default function InvoicesPage() {
   // administration. Item Managers can still list/create/edit/delete individual
   // inventory invoices globally, but cannot approve reimbursement state.
   const canBatchOperate = isSuperAdmin;
-  const canExport = isSuperAdmin || isItemManager;\n  const canExport = isSuperAdmin || isItemManager;
+  const canExport = isSuperAdmin || isItemManager;
 
   return (
     <div className="space-y-4">
