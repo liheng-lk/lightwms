@@ -101,6 +101,11 @@ function LoginForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          {searchParams.get('passwordChanged') === '1' && (
+            <div className="p-3 text-sm text-green-700 bg-green-500/10 rounded-md" role="status">
+              密码已修改成功，请使用新密码重新登录。
+            </div>
+          )}
           {error && (
             <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">
               {error}
