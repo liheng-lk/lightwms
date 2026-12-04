@@ -346,11 +346,6 @@ class ItemCreateSerializer(serializers.Serializer):
         """Validate SKU format."""
         return value.strip().upper()
 
-    def validate(self, data):
-        # SKU remains an internal unique key for backward compatibility; users no longer enter it.
-        if not data.get('sku'):
-            data['sku'] = f"ITM-{uuid.uuid4().hex[:16].upper()}"
-    
     def validate_barcode(self, value):
         """Validate barcode format."""
         if value:
@@ -358,7 +353,9 @@ class ItemCreateSerializer(serializers.Serializer):
         return None
     
     def validate(self, data):
-        """Validate item data."""
+        """Validate item data and generate an internal SKU when omitted."""
+        if not data.get('sku'):
+            data['sku'] = f"ITM-{uuid.uuid4().hex[:16].upper()}"
         item_type = data.get('type', ItemType.REUSABLE)
         quantity = data.get('quantity')
         
